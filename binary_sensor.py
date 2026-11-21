@@ -25,7 +25,7 @@ from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 
-PIR_SCAN_INTERVAL = timedelta(seconds=2)
+FAST_SCAN_INTERVAL = timedelta(seconds=2)
 
 
 RAID_SENSORS: tuple[BinarySensorEntityDescription, ...] = (
@@ -110,20 +110,19 @@ class FreeboxHomeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):
         return state
 
 
-class FreeboxPirSensor(FreeboxHomeBinarySensor):
-    """Representation of a Freebox motion binary sensor.
+class FreeboxFastPollBinarySensor(FreeboxHomeBinarySensor):
+    """Freebox binary sensor read on its own fast timer.
 
-    Ajout local : le core ne relit le détecteur qu'au rafraîchissement global
-    (30 s). On l'interroge toutes les 2 s, comme l'ancien fork, pour que la
-    lumière automatique du salon réagisse vite. Le minuteur est arrêté au
-    déchargement de l'entité (async_on_remove). Même code que la PR core #191658.
+    Ajout local : le core ne relit les détecteurs qu'au rafraîchissement global
+    (30 s). Mouvement et ouverture sont interrogés toutes les 2 s, comme l'ancien
+    fork : la lumière automatique du salon réagit vite, et une porte ouverte puis
+    refermée en quelques secondes est bien vue. Le minuteur est arrêté au
+    déchargement de l'entité (async_on_remove). Pour le détecteur de mouvement,
+    même code que la PR core #191658.
     """
 
-    _attr_device_class = BinarySensorDeviceClass.MOTION
-    _attr_name = None
-
     def __init__(self, router: FreeboxRouter, node: dict[str, Any]) -> None:
-        """Initialize a Freebox motion binary sensor."""
+        """Initialize a fast-polled Freebox binary sensor."""
         super().__init__(router, node)
         # One read at a time, so a slow response cannot overwrite a newer state
         self._read_lock = asyncio.Lock()
@@ -136,15 +135,15 @@ class FreeboxPirSensor(FreeboxHomeBinarySensor):
 
     @override
     async def async_added_to_hass(self) -> None:
-        """Register the fast motion poll."""
+        """Register the fast poll."""
         await super().async_added_to_hass()
         self.async_on_remove(
             async_track_time_interval(
-                self.hass, self._async_poll_motion, PIR_SCAN_INTERVAL
+                self.hass, self._async_poll_state, FAST_SCAN_INTERVAL
             )
         )
 
-    async def _async_poll_motion(self, _now: datetime) -> None:
+    async def _async_poll_state(self, _now: datetime) -> None:
         """Relit le détecteur et n'écrit l'état que s'il a changé."""
         if self._read_lock.locked():
             return
@@ -165,7 +164,14 @@ class FreeboxPirSensor(FreeboxHomeBinarySensor):
                 self.async_write_ha_state()
 
 
-class FreeboxDwsSensor(FreeboxHomeBinarySensor):
+class FreeboxPirSensor(FreeboxFastPollBinarySensor):
+    """Representation of a Freebox motion binary sensor."""
+
+    _attr_device_class = BinarySensorDeviceClass.MOTION
+    _attr_name = None
+
+
+class FreeboxDwsSensor(FreeboxFastPollBinarySensor):
     """Representation of a Freebox door opener binary sensor."""
 
     _attr_device_class = BinarySensorDeviceClass.DOOR

@@ -2,18 +2,15 @@
 
 [![Release](https://img.shields.io/github/v/release/noiwid/freebox_custom)](https://github.com/noiwid/freebox_custom/releases)
 
-L'intégration **Freebox officielle** de Home Assistant, avec ce qui lui manque encore pour la Freebox Delta (v7) et son pack sécurité :
+L'intégration **Freebox officielle** de Home Assistant 2026.12.2, avec ce qui lui manque encore pour la Freebox Delta (v7) et son pack sécurité :
 
-- **Volets roulants RTS** (`cover`) : monter, descendre, stop. Les volets doivent d'abord être appairés dans l'application Freebox Home.
-- **Volets IO, stores et portes de garage** (`cover`, catégories `shutter` et `opener`) : avec position.
-
-La partie volets reprend le code de la [PR core #188666](https://github.com/home-assistant/core/pull/188666) de slater0013 (RTS testés ici, IO testés par lui), présente dans l'intégration officielle depuis Home Assistant 2026.12. Les stores et portes de garage (`opener`) n'existent qu'ici : ils s'appuient sur le relevé d'une porte Somfy io et n'ont pas encore été testés sur du matériel. Faites les premiers essais devant la porte.
+- **Portes de garage et stores** (`cover`, catégorie `opener`) : ouvrir, fermer, stop et position. Le code s'appuie sur le relevé d'une porte Somfy io et n'a pas encore été essayé sur du vrai matériel : faites les premiers essais devant la porte.
 - **Pause Internet par profil** (`switch`) : un interrupteur « Accès Internet <profil> » par profil du contrôle parental. Éteint, il met le profil en pause comme le bouton Pause de Freebox OS ; rallumé, le profil reprend son planning. L'application Home Assistant doit avoir le droit « Contrôle parental » dans Freebox OS (Paramètres, Gestion des accès, Applications), puis recharger l'intégration. L'option « Utilisateurs autorisés à mettre un profil en pause » (bouton Configurer de l'intégration) réserve ces interrupteurs aux utilisateurs cochés et aux administrateurs ; les automatisations ne sont pas concernées.
-- **Détecteur de mouvement réactif** : la Freebox ne pousse pas les détections, l'intégration officielle ne les lit qu'au rythme de sa mise à jour générale. Ici le détecteur est interrogé toutes les 2 secondes.
+- **Détecteurs de mouvement et d'ouverture réactifs** : la Freebox ne pousse pas les détections, et l'intégration officielle ne les lit que toutes les 30 secondes. Ici ils sont interrogés toutes les 2 secondes.
 
-Tout le reste vient de l'intégration officielle, sans modification : alarme, détecteurs d'ouverture et de mouvement, caméras, suivi des appareils du réseau, débits, températures, ventilateurs, disques, Wi-Fi, appels manqués, redémarrage de la box.
+Tout le reste vient de l'intégration officielle, sans modification : volets roulants, alarme, caméras, suivi des appareils du réseau, état de la connexion, débits, ports réseau, températures, ventilateurs, disques, Wi-Fi, appels manqués, redémarrage de la box.
 
-**Version actuelle : 2026.10.4.8**, basée sur l'intégration officielle de Home Assistant 2026.10.4 (`freebox-api` 1.3.1).
+**Version actuelle : 2026.12.2.1**, basée sur l'intégration officielle de Home Assistant 2026.12.2 (`freebox-api` 1.3.1). Il faut Home Assistant 2026.12 ou plus récent ; avant, prenez la 2026.10.4.8.
 
 ## Installation
 
@@ -38,16 +35,17 @@ L'ancienne version de ce dépôt reposait sur un fork de 2020 de l'intégration.
 
 ## Fichiers modifiés par rapport à l'intégration officielle
 
+Le dépôt repart à chaque fois de l'intégration officielle : un commit « Base » la reprend telle quelle, le suivant ajoute ce qui suit.
+
 | Fichier | Changement |
 |---|---|
-| `cover.py` | Nouveau : volets RTS (`basic_shutter`), volets IO (`shutter`), code de la PR core #188666 ; stores et portes de garage (`opener`) ajoutés ici |
-| `const.py` | Catégories `BASIC_SHUTTER` et `SHUTTER` chargées, plateforme `cover` ajoutée (PR #188666) ; catégorie `OPENER` ajoutée ici |
-| `entity.py` | `set_home_endpoint_value` accepte une valeur quelconque, position comprise (PR #188666) |
-| `config_flow.py`, `const.py` | Option `allowed_users` : utilisateurs autorisés à mettre un profil en pause |
+| `cover.py`, `const.py` | Portes de garage et stores (catégorie `opener`) |
+| `binary_sensor.py` | Détecteurs de mouvement et d'ouverture interrogés toutes les 2 s |
 | `switch.py`, `router.py` | Interrupteur « Accès Internet <profil> » par profil du contrôle parental (API `profile/` et `network_control/`) |
-| `binary_sensor.py` | Détecteur de mouvement interrogé toutes les 2 s (même code que la PR core #191658) |
+| `config_flow.py`, `const.py` | Option `allowed_users` : utilisateurs autorisés à mettre un profil en pause |
+| `__init__.py` | Une session fermée pendant une mise à jour n'est plus une erreur non gérée |
 | `manifest.json` | Champ `version` requis pour une intégration personnalisée |
-| `translations/` | `en.json` et `fr.json` (les traductions de l'officielle ne sont pas reprises automatiquement) |
+| `translations/` | `en.json` et `fr.json` complets (les traductions de l'officielle ne sont pas reprises automatiquement) |
 
 ## Support
 

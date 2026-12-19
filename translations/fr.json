@@ -12,7 +12,13 @@
     "step": {
       "link": {
         "description": "Sélectionnez **Valider**, puis appuyez sur la flèche droite de la Freebox pour l'associer à Home Assistant.\n\n![Emplacement du bouton sur la Freebox](/static/images/config_freebox.png)",
-        "title": "Associer la Freebox"
+        "title": "Associer la Freebox",
+        "data": {
+          "registration_name": "Nom d'enregistrement"
+        },
+        "data_description": {
+          "registration_name": "Le nom sous lequel Home Assistant est enregistré sur la Freebox. Gardez le même d'une réinstallation à l'autre pour ne pas avoir à refaire l'association."
+        }
       },
       "user": {
         "data": {
@@ -32,6 +38,12 @@
       },
       "raid_degraded": {
         "name": "Grappe RAID {id} dégradée"
+      },
+      "port_link": {
+        "name": "Lien {port}"
+      },
+      "port_link_unnamed": {
+        "name": "Lien du port {port}"
       }
     },
     "button": {
@@ -51,6 +63,45 @@
       },
       "rate_up": {
         "name": "Débit montant"
+      },
+      "bandwidth_down": {
+        "name": "Débit descendant maximal"
+      },
+      "bandwidth_up": {
+        "name": "Débit montant maximal"
+      },
+      "connection_state": {
+        "name": "État de la connexion",
+        "state": {
+          "down": "Coupée",
+          "going_down": "Coupure en cours",
+          "going_up": "Connexion en cours",
+          "up": "Connectée"
+        }
+      },
+      "ipv4": {
+        "name": "Adresse IPv4 publique"
+      },
+      "ipv6": {
+        "name": "Adresse IPv6 publique"
+      },
+      "port_link_speed": {
+        "name": "Vitesse du lien {port}"
+      },
+      "port_link_speed_unnamed": {
+        "name": "Vitesse du lien du port {port}"
+      },
+      "port_rx_rate": {
+        "name": "Débit reçu {port}"
+      },
+      "port_rx_rate_unnamed": {
+        "name": "Débit reçu du port {port}"
+      },
+      "port_tx_rate": {
+        "name": "Débit émis {port}"
+      },
+      "port_tx_rate_unnamed": {
+        "name": "Débit émis du port {port}"
       }
     },
     "switch": {
@@ -73,6 +124,11 @@
           "allowed_users": "Laisser vide pour que tous les utilisateurs de Home Assistant puissent utiliser les interrupteurs « Accès Internet » des profils du contrôle parental (par défaut). Dès que des utilisateurs sont cochés, seuls eux et les administrateurs le peuvent : le compte non administrateur d'un enfant est refusé. Les automatisations et les scripts lancés par Home Assistant lui-même ne sont pas concernés. Donnez à l'enfant un compte non administrateur : un administrateur peut modifier cette option."
         }
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Impossible de se connecter à la Freebox à l'adresse {host}"
     }
   }
 }

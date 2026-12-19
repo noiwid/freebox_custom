@@ -105,7 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> N
         nonlocal update_failed
         try:
             await router.update_all()
-        except (HttpRequestError, ClientError, TimeoutError) as err:
+        except (HttpRequestError, ClientError, TimeoutError, RuntimeError) as err:
             if not update_failed:
                 _LOGGER.warning("Error updating the Freebox: %r", err)
                 router.async_set_available(False)

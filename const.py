@@ -16,6 +16,9 @@ APP_DESC = {
 }
 API_VERSION = "v6"
 
+# Option: the users allowed to pause a parental control profile (empty: everyone)
+CONF_ALLOWED_USERS = "allowed_users"
+
 PLATFORMS = [
     Platform.ALARM_CONTROL_PANEL,
     Platform.BINARY_SENSOR,
@@ -83,6 +86,7 @@ class FreeboxHomeCategory(enum.StrEnum):
     DWS = "dws"
     IOHOME = "iohome"
     KFB = "kfb"
+    OPENER = "opener"
     PIR = "pir"
     RTS = "rts"
     SHUTTER = "shutter"
@@ -106,6 +110,7 @@ HOME_COMPATIBLE_CATEGORIES = [
     FreeboxHomeCategory.DWS,
     FreeboxHomeCategory.IOHOME,
     FreeboxHomeCategory.KFB,
+    FreeboxHomeCategory.OPENER,
     FreeboxHomeCategory.PIR,
     FreeboxHomeCategory.RTS,
     FreeboxHomeCategory.SHUTTER,

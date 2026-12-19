@@ -1,12 +1,7 @@
 """Support for Freebox devices (Freebox v6 and Freebox mini 4K)."""
 
-import asyncio
-from datetime import datetime, timedelta
 import logging
 from typing import Any, override
-
-from aiohttp import ClientError
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -17,15 +12,12 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_time_interval
 
 from .const import FreeboxHomeCategory
 from .entity import FreeboxHomeEntity
-from .router import FreeboxConfigEntry, FreeboxRouter
+from .router import FreeboxConfigEntry, FreeboxRouter, lan_port_translation
 
 _LOGGER = logging.getLogger(__name__)
-
-FAST_SCAN_INTERVAL = timedelta(seconds=2)
 
 
 RAID_SENSORS: tuple[BinarySensorEntityDescription, ...] = (
@@ -53,6 +45,9 @@ async def async_setup_entry(
         for raid in router.raids.values()
         for description in RAID_SENSORS
     ]
+    binary_entities.extend(
+        FreeboxLanPortLinkSensor(router, port_id) for port_id in router.lan_ports
+    )
 
     for node in router.home_devices.values():
         if node["category"] == FreeboxHomeCategory.PIR:
@@ -110,68 +105,14 @@ class FreeboxHomeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):
         return state
 
 
-class FreeboxFastPollBinarySensor(FreeboxHomeBinarySensor):
-    """Freebox binary sensor read on its own fast timer.
-
-    Ajout local : le core ne relit les détecteurs qu'au rafraîchissement global
-    (30 s). Mouvement et ouverture sont interrogés toutes les 2 s, comme l'ancien
-    fork : la lumière automatique du salon réagit vite, et une porte ouverte puis
-    refermée en quelques secondes est bien vue. Le minuteur est arrêté au
-    déchargement de l'entité (async_on_remove). Pour le détecteur de mouvement,
-    même code que la PR core #191658.
-    """
-
-    def __init__(self, router: FreeboxRouter, node: dict[str, Any]) -> None:
-        """Initialize a fast-polled Freebox binary sensor."""
-        super().__init__(router, node)
-        # One read at a time, so a slow response cannot overwrite a newer state
-        self._read_lock = asyncio.Lock()
-
-    @override
-    async def async_update_signal(self) -> None:
-        """Update name & state once any running read is done."""
-        async with self._read_lock:
-            await super().async_update_signal()
-
-    @override
-    async def async_added_to_hass(self) -> None:
-        """Register the fast poll."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            async_track_time_interval(
-                self.hass, self._async_poll_state, FAST_SCAN_INTERVAL
-            )
-        )
-
-    async def _async_poll_state(self, _now: datetime) -> None:
-        """Relit le détecteur et n'écrit l'état que s'il a changé."""
-        if self._read_lock.locked():
-            return
-        async with self._read_lock:
-            try:
-                value = await self.get_home_endpoint_value(self._command_id)
-            except (
-                AuthorizationError,
-                HttpRequestError,
-                ClientError,
-                TimeoutError,
-                RuntimeError,
-            ):
-                return  # le rafraîchissement global de 30 s reste en place
-            state = self._edit_state(value)
-            if state != self._attr_is_on:
-                self._attr_is_on = state
-                self.async_write_ha_state()
-
-
-class FreeboxPirSensor(FreeboxFastPollBinarySensor):
+class FreeboxPirSensor(FreeboxHomeBinarySensor):
     """Representation of a Freebox motion binary sensor."""
 
     _attr_device_class = BinarySensorDeviceClass.MOTION
     _attr_name = None
 
 
-class FreeboxDwsSensor(FreeboxFastPollBinarySensor):
+class FreeboxDwsSensor(FreeboxHomeBinarySensor):
     """Representation of a Freebox door opener binary sensor."""
 
     _attr_device_class = BinarySensorDeviceClass.DOOR
@@ -233,6 +174,12 @@ class FreeboxRaidDegradedSensor(BinarySensorEntity):
 
     @property
     @override
+    def available(self) -> bool:
+        """Return True if the last update of the Freebox succeeded."""
+        return self._router.available and super().available
+
+    @property
+    @override
     def is_on(self) -> bool:
         """Return true if degraded."""
         return self._raid["degraded"]
@@ -252,5 +199,47 @@ class FreeboxRaidDegradedSensor(BinarySensorEntity):
                 self.hass,
                 self._router.signal_sensor_update,
                 self.async_on_demand_update,
+            )
+        )
+
+
+class FreeboxLanPortLinkSensor(BinarySensorEntity):
+    """Representation of a Freebox LAN port link."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, router: FreeboxRouter, port_id: int) -> None:
+        """Initialize a Freebox LAN port link sensor."""
+        self._router = router
+        self._port_id = port_id
+        self._attr_device_info = router.device_info
+        self._attr_translation_key, self._attr_translation_placeholders = (
+            lan_port_translation(router.lan_ports[port_id], "port_link")
+        )
+        self._attr_unique_id = f"{router.mac} lan_port {port_id} link"
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Return True if the last update of the Freebox succeeded."""
+        return self._router.available and super().available
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Return true if something is plugged in the port."""
+        return self._router.lan_ports[self._port_id]["link"] == "up"
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Register state update callback."""
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                self._router.signal_sensor_update,
+                self.async_write_ha_state,
             )
         )

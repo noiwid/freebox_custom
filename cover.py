@@ -1,4 +1,4 @@
-"""Support for Freebox covers (shutters, awnings and garage doors)."""
+"""Support for Freebox covers (shutters)."""
 
 import base64
 import logging
@@ -72,7 +72,7 @@ def add_entities(
         if category == FreeboxHomeCategory.BASIC_SHUTTER:
             new_entities.append(FreeboxBasicShutter(router, node))
             tracked.add(node_id)
-        elif category in (FreeboxHomeCategory.SHUTTER, FreeboxHomeCategory.OPENER):
+        elif category == FreeboxHomeCategory.SHUTTER:
             if position_slot := _position_slot_name(node):
                 new_entities.append(FreeboxCover(router, node, position_slot))
             else:
@@ -138,7 +138,7 @@ class FreeboxBasicShutter(FreeboxHomeEntity, CoverEntity):
 
 
 class FreeboxCover(FreeboxHomeEntity, CoverEntity):
-    """Representation of a Freebox cover with position."""
+    """Representation of a Freebox cover (shutter with position)."""
 
     _attr_device_class = CoverDeviceClass.SHUTTER
     _attr_name = None
@@ -165,24 +165,15 @@ class FreeboxCover(FreeboxHomeEntity, CoverEntity):
         )
         self._command_stop = self.get_command_id(endpoints, "slot", "stop")
 
-        # Garage doors count like HA (0 is closed), shutters and awnings the other way
-        self._invert_position = True
-        if node["category"] == FreeboxHomeCategory.OPENER:
-            if "Porte_Garage" in node["type"].get("icon", ""):
-                self._invert_position = False
-                self._attr_device_class = CoverDeviceClass.GARAGE
-            else:
-                self._attr_device_class = CoverDeviceClass.AWNING
-
         self._update_current_position()
 
     def _to_freebox(self, position: int) -> int:
-        """Convert HA position to Freebox position."""
-        return 100 - position if self._invert_position else position
+        """Convert HA position to Freebox position (0 is fully open)."""
+        return 100 - position
 
     def _to_ha(self, position: int) -> int:
-        """Convert Freebox position to HA position."""
-        return 100 - position if self._invert_position else position
+        """Convert Freebox position to HA position (100 is fully open)."""
+        return 100 - position
 
     @property
     @override
@@ -227,12 +218,12 @@ class FreeboxCover(FreeboxHomeEntity, CoverEntity):
             self._attr_current_cover_position = self._to_ha(int(position_set))
             return
 
-        # Byte 50 in state frame: 00 = open, c8 = closed, for every kind of cover
+        # Byte 50 in state frame: 00 = open, c8 = closed
         flag = hex_value[100:102]
         if flag == "00":
-            self._attr_current_cover_position = 100
+            self._attr_current_cover_position = self._to_ha(0)
         elif flag == "c8":
-            self._attr_current_cover_position = 0
+            self._attr_current_cover_position = self._to_ha(100)
         elif 0 < int(position_set) < 100:
             self._attr_current_cover_position = self._to_ha(int(position_set))
         else:
